@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+httpx
+eth-account
+web3>=6,<8
+# only for deploy_contract.py:
+# py-solc-x
