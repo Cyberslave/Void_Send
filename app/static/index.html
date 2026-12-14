@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#000000"><title>VoidSend: crypto to an email address</title>
+<link rel="icon" type="image/png" href="/static/favicon.png"><link rel="stylesheet" href="/static/theme.css"></head><body>
+<header><img class="logo" src="/static/logo.jpg" alt="VoidSend"><p>Send crypto to an email address instead of a long wallet address. Register your wallets once, and anyone can pay you with just your email.</p></header>
+<main>
+<section class="card"><h2>1. Verify your email</h2>
+<label for="email">Email address</label><input id="email" type="email" autocomplete="email" placeholder="you@example.com">
+<p style="margin:12px 0 0"><button id="sendcode">Send me a code</button></p><div id="m1" class="msg"></div></section>
+
+<section class="card"><h2>2. Add your wallets</h2>
+<label for="code">6-digit code from your email</label><input id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="123456">
+<label>Your cryptocurrencies</label><div id="rows"></div>
+<button class="ghost" id="addrow" type="button">+ Add another cryptocurrency</button>
+<div class="check"><input type="checkbox" id="confirm"><label for="confirm" style="margin:0;font-size:14px;color:var(--ink)">I have double-checked each address. Crypto sent to a wrong address cannot be recovered, and I understand that anyone who knows my email can look up these addresses so they can pay me.</label></div>
+<button id="save">Save my wallets</button><div id="m2" class="msg"></div><div id="saved"></div></section>
+
+<section class="card"><h2>Look up an email</h2>
+<label for="q">Email address to pay</label><input id="q" type="email" placeholder="friend@example.com">
+<p style="margin:12px 0 0"><button id="find">Look up</button></p><div id="m3" class="msg"></div><div id="found"></div></section>
+</main>
+<footer>VoidSend &middot; a creation of Nux of the Void &middot; testnet prototype</footer>
+<script>
+const $=s=>document.querySelector(s);let coins=[];
+async function api(p,o){const r=await fetch(p,o);let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j.detail||('Error '+r.status));return j}
+const post=(p,b)=>api(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+function say(id,t,ok){const m=$(id);m.textContent=t;m.className='msg '+(ok?'ok':'bad')}
+function addRow(){const row=document.createElement('div');row.className='row';
+ const sel=document.createElement('select');coins.forEach(c=>{const o=document.createElement('option');o.value=c.code;o.textContent=c.name+' ('+c.code.replace('-',' ')+')';sel.append(o)});
+ const box=document.createElement('div'),inp=document.createElement('input'),h=document.createElement('div');
+ inp.autocomplete='off';inp.spellcheck=false;h.className='hint';box.append(inp,h);
+ const upd=()=>{const c=coins.find(x=>x.code===sel.value);inp.placeholder=c.example;h.textContent=c.network};sel.onchange=upd;upd();
+ const rm=document.createElement('button');rm.type='button';rm.className='ghost';rm.textContent='\u00d7';rm.title='Remove';rm.onclick=()=>{if($('#rows').children.length>1)row.remove()};
+ row.append(sel,box,rm);$('#rows').append(row)}
+function table(ws){const t=document.createElement('table');t.innerHTML='<tr><th>Coin</th><th>Address</th></tr>';
+ ws.forEach(w=>{const tr=document.createElement('tr'),a=document.createElement('td'),b=document.createElement('td');a.textContent=(w.name?w.name+' ':'')+'('+w.coin+')';b.textContent=w.address;tr.append(a,b);t.append(tr)});return t}
+$('#addrow').onclick=addRow;
+$('#sendcode').onclick=async e=>{const b=e.target;b.disabled=true;try{const r=await post('/request-code',{email:$('#email').value});
+ say('#m1',r.mail==='console'?'Code created. Email is not set up on this server yet, so the code is shown in the server window.':'We sent a 6-digit code to your email. It expires in 10 minutes.',true)}catch(x){say('#m1',x.message,false)}b.disabled=false};
+$('#save').onclick=async e=>{const b=e.target;if(!$('#confirm').checked)return say('#m2','Please tick the box to confirm your addresses.',false);
+ const wallets=[...$('#rows').children].map(r=>({coin:r.querySelector('select').value,address:r.querySelector('input').value.trim()})).filter(w=>w.address);
+ if(!wallets.length)return say('#m2','Enter at least one wallet address.',false);
+ b.disabled=true;try{const r=await post('/register',{email:$('#email').value,code:$('#code').value,wallets});
+  say('#m2','Saved. People can now pay '+r.email+' directly.',true);$('#saved').replaceChildren(table(r.wallets))}catch(x){say('#m2',x.message,false)}b.disabled=false};
+$('#find').onclick=async()=>{$('#found').replaceChildren();try{const r=await api('/resolve?email='+encodeURIComponent($('#q').value));say('#m3','Found '+r.wallets.length+' wallet(s) for '+r.email,true);$('#found').append(table(r.wallets))}catch(x){say('#m3',x.message,false)}};
+api('/coins').then(c=>{coins=c;addRow()}).catch(()=>say('#m2','Could not load the coin list. Is the server running?',false));
+</script></body></html>
